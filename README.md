@@ -128,8 +128,10 @@ and `edx` freely, because C saves those itself when it needs them.
 pop, and after each call a routine makes, it removes the arguments it
 pushed (`add esp, 8` for two arguments).
 
-The stubs use `pusha` and `popa`. We replace them, because `popa` also
-restores `eax` and so overwrites the return value.
+The stubs use `pusha` and `popa`. `bsearch_asm`, `gcd_asm`, and
+`sum_range_asm` do not, because `popa` also restores `eax` and so
+overwrites the return value. `qsort_asm` keeps them. That is safe
+because `qsort_asm` returns nothing.
 
 `bench --hostile` checks this. It puts a known value in `ebx`, `esi`,
 and `edi`, calls each routine, and fails if any of them changed or if
@@ -140,6 +142,7 @@ and `edi`, calls each routine, and fails if any of them changed or if
 A stack frame diagram for one recursive call of `qsort_asm`, showing where
 the arguments, the return address, saved `ebp`, and the saved registers
 sit. Why `sum_range_asm` is reentrant.
+
 #### Quicksort stack frame
 
 `qsort_asm(arr, n)` starts the sort with `qs_rec(arr, 0, n - 1)` when
@@ -163,8 +166,6 @@ saved `esi` holds the parent's pivot index, so the parent can use it again
 to start the right call at `p + 1 = 3`. Each child restores its saved
 registers before returning, and the parent removes the three arguments
 with `add esp, 12`.
-
-Why `sum_range_asm` is reentrant.
 
 #### Why `sum_range_asm` is reentrant
 
@@ -192,11 +193,47 @@ and its cause. One improvement and its estimated effect.
 
 | File | Ratio |
 |---|---|
-| `random1000.txt` | |
-| `sorted1000.txt` | |
-| `reverse1000.txt` | |
-| `duplicates.txt` | |
-| `identical.txt` | |
+| `random1000.txt` | 0.37x |
+| `sorted1000.txt` | 13.66x |
+| `reverse1000.txt` | 9.01x |
+| `duplicates.txt` | 4.81x |
+| `identical.txt` | 10.97x |
+
+The ratio is our time divided by the time of C's `qsort`. Each value is
+the median of five runs of `bench --sort` on Windows. Each run is itself
+the mean of 200 sorts. The ratio changes from run to run, so treat
+each value as approximate. `sorted1000.txt` varied the most, from
+11.90x to 17.05x.
+
+`random1000.txt` is the only file where we are faster than C. That is
+mostly because C's `qsort` calls a comparison function through a
+pointer for every comparison, and `qsort_asm` compares two registers
+directly. It does not show that our quicksort is better.
+
+**Worst case: `sorted1000.txt`.** The pivot is the last element. In a
+sorted array that is the largest value in the range, so the partition
+moves nothing and the pivot stays at the end. Every call splits its
+range into `n - 1` elements and 0 elements instead of two halves. The
+sort makes about n²/2 comparisons, about 500,000 for 1000 numbers,
+instead of about n log₂ n, about 10,000. The recursion is also 1000
+calls deep instead of about 10.
+
+`reverse1000.txt` is slow for the same reason: after the first
+partition, each pivot is again the smallest or largest value left.
+`identical.txt` is slow because every value equals the pivot. `arr[j]
+<= pivot` is true for each one, so the pivot again ends up at the end.
+`duplicates.txt` has only five different values, so each block of
+equal values is sorted the same slow way.
+
+**Improvement: median-of-three pivot.** Before partitioning, compare
+`arr[lo]`, `arr[mid]`, and `arr[hi]`, and swap the middle value into
+`arr[hi]`. On sorted and reversed input the median is the middle
+value, so each partition splits the range in half. We estimate that
+this brings `sorted1000.txt` and `reverse1000.txt` near the
+`random1000.txt` ratio, below 1x, because the comparisons drop from
+about 500,000 to about 10,000. It does not help `identical.txt`. That
+needs a three-way partition, which keeps the values equal to the pivot
+out of both recursive calls. We did not implement either change.
 
 ### Timeline
 
@@ -238,7 +275,11 @@ did about it.
 
 ### Known issues
 
-- 
+- No wrong results are known. With all four routines merged, `make
+  check` passes all 44 checks, including `--reentrancy` and `--hostile`.
+- `qsort_asm` is slow on sorted, reversed, and repeated input. It is
+  correct on all of them. See Measurements for the cause and the
+  proposed fix.
 
 ### Quirks
 
