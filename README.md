@@ -225,3 +225,9 @@ did about it.
 - `sum_range_asm` recurses once per number in the range, so a very
   large range uses a lot of stack. Each level uses 16 bytes. The
   reentrancy check sums 1..1000, which is well within the stack.
+
+### Tests Added 
+
+- `search_duplicate_edges.txt`: contains `-8 -8 0 4 9 9`.
+  Checks duplicates at both ends, present values, and missing keys
+  below, above, and between existing values.
