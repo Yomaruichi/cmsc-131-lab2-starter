@@ -70,6 +70,31 @@ this activity adds. Keep each part short. Update it when the plan changes.
 The four routines `bench.c` expects and what each one returns. Which
 registers you preserve and why.
 
+#### Binary Search
+
+`bsearch_asm(arr, n, key)` searches a sorted array of signed 32-bit
+integers. It returns an index containing the key, or `-1` if the key
+is absent. With duplicate values, any matching index is valid.
+
+The public routine calls `bsearch_recursive` with `lo = 0` and
+`hi = n - 1`. The helper returns `-1` when `lo > hi`, which also
+handles an empty array before any element is accessed.
+
+The midpoint is calculated as `lo + (hi - lo) / 2` to avoid the
+overflow that could occur with `lo + hi`. Signed comparisons allow
+negative values to be compared correctly. If the midpoint does not
+match, the helper recursively searches either `lo..mid-1` or
+`mid+1..hi`.
+
+Each helper call receives four arguments. The caller removes these
+with `add esp, 16` after the call. The result returns in `eax`.
+
+#### Greatest common divisor
+
+`gcd_asm(a, b)` returns the greatest common divisor of two nonnegative
+integers using recursive Euclid's algorithm. When `b == 0`, it returns
+`a`. Otherwise, it calls the helper again with `(b, a % b)`.
+
 #### Registers
 
 All four routines are called from C, so they follow cdecl. The caller
