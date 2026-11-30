@@ -50,19 +50,8 @@ segment .text
 _bsearch_asm:
         enter   0,0
 
-        ;
-        ; TODO: search.
-        ;
-        ; n is a count, so the search range is lo=0, hi=n-1. An empty array
-        ; has n=0, which makes hi=-1 before the first comparison. That case
-        ; must return -1 immediately.
-        ;
-        ; For the midpoint, compute hi - lo first, halve it, then add lo.
-        ; The base case runs before the midpoint, so hi - lo is never
-        ; negative there and a shift halves it. If you reach for idiv
-        ; instead, sign-extend with cdq. mov edx, 0 is right only for a
-        ; dividend that cannot be negative.
-        ;
+        ; Search indices 0 through n - 1. For an empty array, hi is -1,
+        ; so the helper returns -1 before accessing an element.
 
         ; hi index n - 1
         mov     eax, [ebp + 12]
@@ -98,6 +87,8 @@ bsearch_recursive:
         jg      .not_found
 
         ; mid = lo + (hi - lo) / 2
+        ; lo + hi can overflow a signed 32-bit integer when both are large.
+        ; Here 0 <= lo <= hi, so hi - lo fits and the midpoint stays <= hi.
         mov     eax, edx
 
         sub     eax, ecx

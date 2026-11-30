@@ -77,13 +77,9 @@ segment .text
 _gcd_asm:
         enter   0,0
 
-        ;
-        ; TODO: gcd. Count the calls. Reset gcd_depth at entry, then keep
-        ; the deepest level reached, with the first call as level 1. Carry
-        ; the current level in a register or count it in the global, but
-        ; leave the peak behind. bench.c reads gcd_depth after the call
-        ; returns, so a counter that returns to zero on exit prints 0.
-        ;
+        ; Reset the depth once; the helper counts each recursive level.
+        ; Euclid follows one chain, so the count is the deepest level.
+        ; Leave that count in gcd_depth for bench.c to read after return.
 
         ; Reset per call from c
         mov dword [_gcd_depth], 0
@@ -108,7 +104,7 @@ gcd_recursive:
         cmp     ecx, 0
         je      .done
 
-        ; Divide a by b, edx recieves a % b
+        ; Divide a by b, edx receives a % b
         cdq
 
         idiv ecx
