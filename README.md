@@ -95,6 +95,22 @@ with `add esp, 16` after the call. The result returns in `eax`.
 integers using recursive Euclid's algorithm. When `b == 0`, it returns
 `a`. Otherwise, it calls the helper again with `(b, a % b)`.
 
+Before division, `cdq` sign-extends `eax` into `edx:eax`. After
+`idiv`, the remainder in `edx` becomes the second recursive argument.
+
+The public routine resets `gcd_depth` once. Each helper invocation
+increments it. Since Euclid's algorithm follows one recursive chain,
+this count equals the deepest level reached, with the first counted
+as 1. For example, `gcd(1071, 462)` returns `21` at depth `4`.
+
+Each helper call receives two arguments, removed with `add esp, 8`.
+The zero cases return `gcd(0, b) = b`, `gcd(a, 0) = a`, and
+`gcd(0, 0) = 0`.
+
+Both implementations use `eax`, `ecx`, and `edx` as working registers.
+They leave `ebx`, `esi`, and `edi` unchanged, and preserve `ebp`
+through `enter` and `leave`.
+
 #### Registers
 
 All four routines are called from C, so they follow cdecl. The caller
